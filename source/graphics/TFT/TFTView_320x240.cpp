@@ -1907,6 +1907,7 @@ void TFTView_320x240::applyMainButtonPreview(void)
         lv_obj_add_flag(objects.msg_popup_panel, LV_OBJ_FLAG_HIDDEN);
     } else if (cur == objects.map_button) {
         ui_select_main_panel(objects.map_button, objects.map_panel, objects.top_map_panel);
+        loadMap();
     } else if (cur == objects.settings_button) {
         // locked settings have nothing to preview; entering still routes
         // through the lock screen in the button's CLICKED handler (unless
@@ -4525,6 +4526,7 @@ void TFTView_320x240::loadMap(void)
         } else {
             // use default location @theBigBentern
             map->setZoom(3);
+            mapAwaitingFirstFix = true;
         }
 
         if (db.uiConfig.map_data.follow_gps) {
@@ -7103,6 +7105,7 @@ void TFTView_320x240::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon,
         lv_label_set_text(objects.home_location_label, buf);
 
         if (lat != 0 && lon != 0) {
+            bool firstFix = !hasPosition;
             hasPosition = true;
             myLatitude = lat;
             myLongitude = lon;
@@ -7119,8 +7122,15 @@ void TFTView_320x240::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon,
                 }
             }
             // update own location on map
-            if (map)
+            if (map) {
+                // first own position after the no-position z3 fallback: center once
+                if (firstFix && mapAwaitingFirstFix) {
+                    map->setHomeLocation(lat * 1e-7, lon * 1e-7);
+                    map->setZoom(13);
+                    mapAwaitingFirstFix = false;
+                }
                 map->setGpsPosition(lat * 1e-7, lon * 1e-7);
+            }
         }
     } else {
         if (lat != 0 && lon != 0) {

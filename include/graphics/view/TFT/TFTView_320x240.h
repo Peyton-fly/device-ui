@@ -509,6 +509,7 @@ class TFTView_320x240 : public MeshtasticView
     time_t actTime, uptime, lastHeard;                    // actual time and uptime; time last heard a node
     bool hasPosition;                                     // if our position is known
     int32_t myLatitude, myLongitude;                      // our current position as reported by firmware
+    bool mapAwaitingFirstFix = false;                     // map created in no-position z3 fallback; center once on first own position
     void *topNodeLL;                                      // pointer to topmost button in group ll
     uint32_t scans;                                       // scanner counter
     lv_anim_t radar;                                      // radar animation

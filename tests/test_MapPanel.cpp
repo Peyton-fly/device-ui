@@ -1,4 +1,5 @@
 #include "graphics/map/MapPanel.h"
+#include "graphics/map/MapTileSettings.h"
 #include <doctest/doctest.h>
 
 class TestMapPanel : public MapPanel
@@ -24,6 +25,10 @@ class TestMapPanel : public MapPanel
     uint8_t getTilesY() const { return tilesY; }
     int16_t getXOffset() const { return xOffset; }
     int16_t getYOffset() const { return yOffset; }
+    GeoPoint getHome() const { return home; }
+    GeoPoint getCurrent() const { return current; }
+    GeoPoint getScrolled() const { return scrolled; }
+    bool isLocked() const { return locked; }
 
     void redrawAll(void)
     {
@@ -71,4 +76,53 @@ TEST_CASE("MapPanel::scroll")
             mapPanel.printTiles();
         }
     }
+}
+
+TEST_CASE("MapPanel::firstFixRecenter")
+{
+    const uint8_t oldZoom = MapTileSettings::getZoomLevel();
+    const uint8_t oldDefault = MapTileSettings::getDefaultZoom();
+
+    TestMapPanel mapPanel(nullptr, nullptr);
+    MapTileSettings::setZoomLevel(3);
+    mapPanel.setZoom(3);
+    mapPanel.setHomeLocation(22.577230f, 113.922470f);
+    mapPanel.setZoom(13);
+    mapPanel.setGpsPosition(22.577230f, 113.922470f);
+
+    CHECK(mapPanel.getHome().latitude == doctest::Approx(22.577230f));
+    CHECK(mapPanel.getHome().longitude == doctest::Approx(113.922470f));
+    CHECK(mapPanel.getHome().zoomLevel == 13);
+    CHECK(mapPanel.getCurrent().latitude == doctest::Approx(22.577230f));
+    CHECK(mapPanel.getCurrent().longitude == doctest::Approx(113.922470f));
+    CHECK(mapPanel.getScrolled().latitude == doctest::Approx(22.577230f));
+    CHECK(mapPanel.getScrolled().longitude == doctest::Approx(113.922470f));
+    CHECK(MapTileSettings::getZoomLevel() == 13);
+
+    MapTileSettings::setZoomLevel(oldZoom);
+    MapTileSettings::setDefaultZoom(oldDefault);
+}
+
+TEST_CASE("MapPanel::setGpsPosition without lock does not move view")
+{
+    const uint8_t oldZoom = MapTileSettings::getZoomLevel();
+    const uint8_t oldDefault = MapTileSettings::getDefaultZoom();
+
+    TestMapPanel mapPanel(nullptr, nullptr);
+    MapTileSettings::setZoomLevel(3);
+    mapPanel.setZoom(3);
+    const GeoPoint before = mapPanel.getScrolled();
+
+    mapPanel.setGpsPosition(22.577230f, 113.922470f);
+    CHECK(mapPanel.getScrolled().latitude == doctest::Approx(before.latitude));
+    CHECK(mapPanel.getScrolled().longitude == doctest::Approx(before.longitude));
+    CHECK(!mapPanel.isLocked());
+
+    mapPanel.setLocked(true);
+    CHECK(mapPanel.isLocked());
+    CHECK(mapPanel.getScrolled().latitude == doctest::Approx(mapPanel.getCurrent().latitude));
+    CHECK(mapPanel.getScrolled().longitude == doctest::Approx(mapPanel.getCurrent().longitude));
+
+    MapTileSettings::setZoomLevel(oldZoom);
+    MapTileSettings::setDefaultZoom(oldDefault);
 }
